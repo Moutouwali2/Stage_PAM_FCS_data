@@ -17,7 +17,7 @@ freq_cols <- names(weights)
 clip07 <- function(x) pmax(pmin(x,7),0)
 to_num  <- function(x) suppressWarnings(as.numeric(x))
 std_na  <- function(z){ z <- trimws(tolower(as.character(z))); z[z %in% c("","na","n/a","nan")] <- NA; z }
-norm_txt <- function(x) enc2utf8(as.character(x))   # normalise en UTF-8 (Windows safe)
+norm_txt <- function(x) enc2utf8(as.character(x))   # normalisation UTF-8 (Windows safe)
 
 # -- Lire le CSV (1er .csv dans data/) --
 csv_path <- list.files("data", "\\.csv$", full.names = TRUE)[1]
@@ -52,7 +52,7 @@ df <- df |>
 
 # -- FCS (NA => score NA, pas d'imputation) --
 freq_mat <- as.matrix(df[freq_cols])
-df$FCS_score <- as.numeric(freq_mat %*% weights[freq_cols])     # produit matriciel (NA -> NA)
+df$FCS_score <- as.numeric(freq_mat %*% weights[freq_cols])   # produit matriciel (NA -> NA)
 df$FCS_cat <- dplyr::case_when(
   is.na(df$FCS_score) ~ "Non calculable",
   df$FCS_score <= thresholds["poor"] ~ "Poor",
@@ -64,41 +64,41 @@ df$FCS_cat <- dplyr::case_when(
 
 # 1) Heatmap 0..7
 dist_days <- tidyr::expand_grid(group=freq_cols, day=0:7) |>
-  left_join(
+  dplyr::left_join(
     df |>
-      pivot_longer(all_of(freq_cols), names_to="group", values_to="days") |>
-      filter(!is.na(days)) |>
-      count(group, days) |>
-      group_by(group) |>
-      mutate(pct = 100*n/sum(n)) |>
-      ungroup() |>
-      rename(day=days),
+      tidyr::pivot_longer(all_of(freq_cols), names_to="group", values_to="days") |>
+      dplyr::filter(!is.na(days)) |>
+      dplyr::count(group, days) |>
+      dplyr::group_by(group) |>
+      dplyr::mutate(pct = 100*n/sum(n)) |>
+      dplyr::ungroup() |>
+      dplyr::rename(day=days),
     by=c("group","day")
   ) |>
-  mutate(pct = tidyr::replace_na(pct, 0))
+  dplyr::mutate(pct = tidyr::replace_na(pct, 0))
 
 # 2) Intensité 0 / 1–2 / 3–4 / 5–7
 bin_days <- function(x) cut(x, breaks=c(-Inf,0,2,4,7), labels=c("0","1-2","3-4","5-7"))
 intensity <- df |>
-  pivot_longer(all_of(freq_cols), names_to="group", values_to="days") |>
-  mutate(bin = bin_days(days)) |>
-  filter(!is.na(bin)) |>
-  count(group, bin) |>
-  group_by(group) |>
-  mutate(pct = 100*n/sum(n)) |>
-  ungroup()
+  tidyr::pivot_longer(all_of(freq_cols), names_to="group", values_to="days") |>
+  dplyr::mutate(bin = bin_days(days)) |>
+  dplyr::filter(!is.na(bin)) |>
+  dplyr::count(group, bin) |>
+  dplyr::group_by(group) |>
+  dplyr::mutate(pct = 100*n/sum(n)) |>
+  dplyr::ungroup()
 
 # 3) Diversité (# groupes consommés ≥1 j)
 diversity <- df |>
-  transmute(divers = rowSums(across(all_of(freq_cols), ~ as.integer(!is.na(.x) & .x>=1))))
+  dplyr::transmute(divers = rowSums(across(all_of(freq_cols), ~ as.integer(!is.na(.x) & .x>=1))))
 
 # 4) Sources SRf empilées
 sr_share <- purrr::map2_dfr(freq_cols, src_cols, \(f,s) tibble(group=f, days=df[[f]], src=df[[s]])) |>
-  filter(!is.na(days), days>0, !is.na(src)) |>
-  count(group, src) |>
-  group_by(group) |>
-  mutate(pct = 100*n/sum(n)) |>
-  ungroup()
+  dplyr::filter(!is.na(days), days>0, !is.na(src)) |>
+  dplyr::count(group, src) |>
+  dplyr::group_by(group) |>
+  dplyr::mutate(pct = 100*n/sum(n)) |>
+  dplyr::ungroup()
 
 # 5) Sankey SRf -> Groupe (flux ménages qui ont consommé >0 jour)
 sankey_edges <- purrr::map2_dfr(freq_cols, src_cols, \(f,s) 
@@ -117,7 +117,7 @@ sankey_edges <- purrr::map2_dfr(freq_cols, src_cols, \(f,s)
   )
 
 # 6) Co-consommation (co-occurrence ≥1 j)
-bin01 <- df |> mutate(across(all_of(freq_cols), ~ as.integer(!is.na(.x) & .x>=1)))
+bin01 <- df |> dplyr::mutate(across(all_of(freq_cols), ~ as.integer(!is.na(.x) & .x>=1)))
 pairs <- t(combn(freq_cols, 2))
 co_list <- apply(pairs, 1, \(p){
   tibble(g1=p[1], g2=p[2], pct=100*mean(bin01[[p[1]]]==1 & bin01[[p[2]]]==1, na.rm=TRUE))
